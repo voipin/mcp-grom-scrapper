@@ -1,0 +1,1 @@
+"""Core components for the modular scraper system."""

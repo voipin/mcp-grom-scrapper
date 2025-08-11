@@ -1,8 +1,8 @@
-# Grom Scraper CLI
+# GROM Scraper CLI
 
-Command-line tool to log in to Facebook Marketplace and return listing URLs for a search (e.g., "Honda Grom").
+Modular command-line tool to search multiple marketplace sites for listings (e.g., "Honda Grom"). Currently supports Facebook Marketplace with a pluggable architecture for adding more sites.
 
-Important: Automating Facebook may violate their Terms of Service. Use at your own risk. Prefer using a dedicated test account. Expect login challenges and 2FA.
+**Important:** Automating marketplace sites may violate their Terms of Service. Use at your own risk. Prefer using dedicated test accounts. Expect login challenges and 2FA.
 
 ## Setup
 
@@ -25,35 +25,55 @@ cp .env.example .env
 
 ## Usage
 
+### Available Sites
+
+List supported marketplace sites:
+```bash
+python -m grom_scraper_cli.cli list-sites
+```
+
+Currently supported:
+- **facebook** - Facebook Marketplace
+- **fb** - Alias for Facebook
+
 ### First-time Setup
 
 1. **Set up your location** (required for accurate local results):
 ```bash
-python -m grom_scraper_cli.cli setup-location
+python -m grom_scraper_cli.cli setup-location --site facebook
 ```
 This will:
-- Open a browser for you to log into Facebook
+- Open a browser for you to log into the marketplace
 - Guide you through setting your preferred location
 - Save the location ID for future searches
 
 2. **Verify your location**:
 ```bash
-python -m grom_scraper_cli.cli show-location
+python -m grom_scraper_cli.cli show-location --site facebook
 ```
 
 ### Searching
 
-Search for Honda Grom listings:
+Search for Honda Grom listings on Facebook Marketplace:
 ```bash
-python -m grom_scraper_cli.cli search "honda grom" --limit 30 --show
+python -m grom_scraper_cli.cli search "honda grom" --site facebook --limit 30 --show
 ```
 
 The system will automatically use your saved location. You can also override it:
 ```bash
-python -m grom_scraper_cli.cli search "honda grom" --location-id YOUR_LOCATION_ID --limit 30 --show
+python -m grom_scraper_cli.cli search "honda grom" --site facebook --location-id YOUR_LOCATION_ID --limit 30 --show
+```
+
+Search multiple sites (when more are added):
+```bash
+python -m grom_scraper_cli.cli search "honda grom" --site facebook --limit 30
+python -m grom_scraper_cli.cli search "honda grom" --site craigslist --limit 30
 ```
 
 ### Options
+
+**Site Selection:**
+- `--site`: Marketplace site to search (default: facebook)
 
 **Location:**
 - `--location-id`: Override the saved location ID
@@ -65,7 +85,7 @@ python -m grom_scraper_cli.cli search "honda grom" --location-id YOUR_LOCATION_I
 - `--strict-local`: Require location verification (default True)
 
 **Authentication:**
-- `--email` and `--password`: Facebook credentials (or set FB_EMAIL/FB_PASSWORD environment variables)
+- `--email` and `--password`: Site credentials (or set FB_EMAIL/FB_PASSWORD environment variables)
 - `--headless / --no-headless`: Run browser with/without UI (default headless)
 
 **Debug:**
@@ -73,16 +93,17 @@ python -m grom_scraper_cli.cli search "honda grom" --location-id YOUR_LOCATION_I
 
 The tool prints one line per listing as:
 
-YEAR | PRICE | URL
+YEAR | PRICE | URL [SITE]
 
 Example:
 
 ```
-2018 | $3,500 | https://www.facebook.com/marketplace/item/1133828528562383/
+2018 | $3,500 | https://www.facebook.com/marketplace/item/1133828528562383/ [Facebook]
 ```
 
 ### Commands
 
+- `list-sites`: Show available marketplace sites
 - `setup-location`: Interactive location setup (required first step)
 - `show-location`: Display your current saved location
 - `search`: Search for listings
@@ -92,13 +113,42 @@ Example:
 Pipe to a file if needed:
 
 ```
-python -m grom_scraper_cli.cli search "honda grom" --location-id portland-or --limit 50 > grom_urls.txt
+python -m grom_scraper_cli.cli search "honda grom" --site facebook --location-id portland-or --limit 50 > grom_urls.txt
 ```
 
 Notes:
-- Price/year are best-effort. If they’re not visible in the grid, the tool briefly opens each listing to extract details (slightly slower).
+- Price/year are best-effort. If they're not visible in the grid, the tool briefly opens each listing to extract details (slightly slower).
+
+## Architecture
+
+The scraper uses a modular architecture that makes it easy to add new marketplace sites:
+
+```
+grom_scraper_cli/
+├── core/                    # Core framework
+│   ├── models.py           # Common data models
+│   ├── base_scraper.py     # Abstract base scraper
+│   ├── factory.py          # Scraper registry/factory
+│   └── config.py           # Configuration management
+├── scrapers/               # Site-specific scrapers
+│   ├── facebook.py         # Facebook Marketplace
+│   └── template.py         # Template for new scrapers
+└── cli.py                  # Command-line interface
+```
+
+### Adding New Sites
+
+To add support for a new marketplace:
+
+1. Copy `scrapers/template.py` to a new file (e.g., `scrapers/craigslist.py`)
+2. Implement the abstract methods in your scraper class
+3. Register the scraper in `core/factory.py`
+4. Add imports to `scrapers/__init__.py`
+
+See `scrapers/template.py` for detailed implementation guidance.
 
 ## Notes
-- Facebook frequently changes UI and anti-automation measures. If programmatic login fails, use `--interactive` and complete login manually in the opened browser window.
+- Marketplace sites frequently change UI and anti-automation measures. If programmatic login fails, complete login manually in the opened browser window.
 - On first successful login, an authenticated storage state is saved and reused so you don't have to log in again.
+- Each site has its own storage state and configuration files in `.auth/`
 - This project is for personal/educational use.
